@@ -2,18 +2,27 @@
 Lookup built from the corpus only (no queries, no labels): every Bangla word gets a consonant skeleton; a Latin query token is
 expanded with the K most frequent Bangla words that share its skeleton (original token kept). K=3 fixed in advance; K=1,5 sensitivity.
 Systems: BM25, BM25+norm (K), dense E5 (raw query), hybrid = convex 0.7 / RRF of dense and BM25 (raw or normalised)."""
-import csv, json, math, re, collections as C
+import csv, json, math, re, unicodedata, collections as C
 import bm25s, numpy as np, torch
 from sentence_transformers import SentenceTransformer
 tok = lambda t: [w for w in re.split(r"[\s\.,;:!?()\[\]\"'“”‘’।|/\\\-–—]+", t.lower()) if w]
 BN = {}
-for chars, s in {"কখ": "k", "গঘ": "g", "চছ": "c", "জঝয": "j", "টঠতথৎ": "t", "ডঢদধ": "d", "ড়ঢ়": "r", "ঞণনঙং": "n",
-                 "পফ": "p", "বভ": "b", "ম": "m", "য়": "y", "র": "r", "ল": "l", "শষস": "s", "হ": "h"}.items():
+# Single code points only. ড় ঢ় য় are handled below as letter + nukta, so that the nukta can never
+# overwrite the class of plain ড ঢ য (an earlier version of this table did that).
+for chars, s in {"কখ": "k", "গঘ": "g", "চছ": "c", "জঝয": "j", "টঠতথৎ": "t", "ডঢদধ": "d", "ঞণনঙং": "n",
+                 "পফ": "p", "বভ": "b", "ম": "m", "র": "r", "ল": "l", "শষস": "s", "হ": "h"}.items():
     for ch in chars: BN[ch] = s
+NUKTA, HASANTA = "\u09bc", "\u09cd"
+WITH_NUKTA = {"\u09a1": "r", "\u09a2": "r", "\u09af": "y"}   # ড় ঢ় য়
 def skel_bn(w):
-    w = w.replace("ড়", "ড়").replace("ঢ়", "ঢ়").replace("য়", "য়"); out = []
+    w = unicodedata.normalize("NFD", w); out = []   # NFD splits ড় ঢ় য় into letter + nukta
     for i, ch in enumerate(w):
-        if ch in BN and not (ch == "য" and i > 0 and w[i-1] == "্"): out.append(BN[ch])
+        if ch not in BN: continue
+        if i + 1 < len(w) and w[i+1] == NUKTA and ch in WITH_NUKTA:
+            out.append(WITH_NUKTA[ch]); continue
+        # ja-phala (hasanta + য) is skipped; after reph (র directly + hasanta) the য is sounded and kept
+        if ch == "\u09af" and i > 0 and w[i-1] == HASANTA and not (i > 1 and w[i-2] == "\u09b0"): continue
+        out.append(BN[ch])
     return re.sub(r"(.)\1+", r"\1", "".join(out))
 def skel_lat(w):
     w = w.lower()

@@ -8,7 +8,7 @@ Follows corpus_md_build/14v2_baselines.py, 16v2_normaliser.py, 18v2_adaptive_fus
 
 Usage (from corpus_md_build): python 29_eval_release.py .. data/release_eval/release_eval.json
 """
-import csv, json, math, random, re, sys, collections as C
+import csv, json, math, random, re, sys, unicodedata, collections as C
 from pathlib import Path
 import bm25s, numpy as np, torch
 from sentence_transformers import SentenceTransformer
@@ -25,14 +25,9 @@ N_BOOT = 10000
 tok = lambda t: [w for w in re.split(r"[\s\.,;:!?()\[\]\"'“”‘’।|/\\\-–—]+", t.lower()) if w]
 
 # ---------- normaliser (identical to 16v2_normaliser.py) ----------
-BN = {}
-for chars, s in {"কখ": "k", "গঘ": "g", "চছ": "c", "জঝয": "j", "টঠতথৎ": "t", "ডঢদধ": "d", "ড়ঢ়": "r", "ঞণনঙং": "n",
-                 "পফ": "p", "বভ": "b", "ম": "m", "য়": "y", "র": "r", "ল": "l", "শষস": "s", "হ": "h"}.items():
-    for ch in chars:
-        BN[ch] = s
 src16 = (ROOT / "corpus_md_build" / "16v2_normaliser.py").read_text(encoding="utf-8")
 # take the skeleton functions from the project file itself so that composed Bangla characters match byte for byte
-ns = {"re": re, "C": C}
+ns = {"re": re, "C": C, "unicodedata": unicodedata}
 exec(src16[src16.index("BN = {}"):src16.index("ids = []")], ns)
 skel_bn, skel_lat = ns["skel_bn"], ns["skel_lat"]
 
